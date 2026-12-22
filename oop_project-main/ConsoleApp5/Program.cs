@@ -1,11 +1,11 @@
-﻿using Microsoft.VisualBasic.FileIO;
+using Microsoft.VisualBasic.FileIO;
 using System;
 using System.Reflection;
 using System.Threading.Channels;
 using static System.Net.WebRequestMethods;
 using System.Collections.Generic;  
 using System.Linq;
-namespace pregram
+namespace program
 {
     abstract class Book
     {
@@ -16,7 +16,7 @@ namespace pregram
         {
             this.Title = Title; this.Autor = Autor; this.ISBN = ISBN; this.Year = Year; this.Price = Price;
         }
-        public abstract void deliver(string reciever);
+        public abstract void deliver(string receiver);
         public abstract void Display();
     }
     class Paper_Book : Book
@@ -24,8 +24,8 @@ namespace pregram
         public int Quantity;
         public Paper_Book(string Title, string Autor, string ISBN, int Year, int Quantity, double Price) : base(Title, Autor, ISBN, Year, Price)
         { this.Quantity = Quantity; }
-        public override void deliver(string address) { if (Quantity > 0) { Quantity--; Console.WriteLine($"sent to address: {address}\n"); } else { Console.WriteLine("Out of the stock!\n"); } }
-        public override void Display() { Console.WriteLine($"Book type: Paper Book , Book Title: {Title}, Book Autor: {Autor}" +
+        public override void deliver(string address) { if (Quantity > 0) { Quantity--; Console.WriteLine($"sent to address: {address}\n"); } else { Console.WriteLine("Out of stock!\n"); } }
+        public override void Display() { Console.WriteLine($"Book type: Paper Book , Book Title: {Title}, Book Author: {Autor}" +
             $", Book Publication date: {Year}, Book quantity: {Quantity}, Book price: {Price}\n"); }
     }
     class EBook : Book
@@ -43,7 +43,7 @@ namespace pregram
     {
         public Demo_Book(string Title, string Autor, string ISBN, int Year, double Price) : base(Title, Autor, ISBN, Year, Price)
         { }
-        public override void deliver(string reciver) { Console.WriteLine($"The book is not for sale\n"); }
+        public override void deliver(string receiver) { Console.WriteLine($"The book is not for sale\n"); }
         public override void Display()
         {
             Console.WriteLine($"Book type: Demo Book , Book Title: {Title}, Book Autor: {Autor}" +
@@ -52,7 +52,7 @@ namespace pregram
     }
     class Inventory
     {
-        private List<Book> inventory=new List<Book>();
+        private Dictionary<string, Book> inventory = new Dictionary<string, Book>();
         public void Options()
         {
             while (true)
@@ -81,7 +81,7 @@ namespace pregram
             {
                 Console.WriteLine("Please Enter the ISBN: ");
                 ISBN = Console.ReadLine();
-                if (inventory.Any(b => b.ISBN == ISBN))
+                if (inventory.ContainsKey(ISBN))
                 {
                     Console.WriteLine("A book with this ISBN already exists ");
                     continue;
@@ -139,20 +139,20 @@ namespace pregram
                         break;
                     } while (true);
                 Paper_Book book = new Paper_Book(Title, Autor, ISBN, Year, Quantity, Price);
-                inventory.Add(book);
-                Console.WriteLine("Book added.\n");
+                    inventory[ISBN] = book;
+                    Console.WriteLine("Book added.\n");
             }
             else if (type == 2)
             {
                 EBook book = new EBook(Title, Autor, ISBN, Year, Price);
-                inventory.Add(book);
-                Console.WriteLine("Book added.\n");
+                    inventory[ISBN] = book;
+                    Console.WriteLine("Book added.\n");
             }
             else if(type==3)
             {
                 Demo_Book book = new Demo_Book(Title, Autor, ISBN, Year, Price);
-                inventory.Add(book);
-                Console.WriteLine("Book added.\n");
+                    inventory[ISBN] = book;
+                    Console.WriteLine("Book added.\n");
             }
                 else { Console.WriteLine("Invalid type\n"); continue; }
                 break;
@@ -174,14 +174,23 @@ namespace pregram
                 break;
             } while (true);
 
-            foreach (Book book in inventory)
+            int removedCount = 0;
+            List<string> toRemove = new List<string>();
+
+            foreach (Book book in inventory.Values)
             {
                 if (book.Year < year)
                 {
                     Console.WriteLine($"Title: {book.Title} Year: {book.Year}\n");
+                    toRemove.Add(book.ISBN);
                 }
             }
-            int removedCount = inventory.RemoveAll(book => book.Year < year);
+
+            foreach (string key in toRemove)
+            {
+                removedCount++;
+                inventory.Remove(key);
+            }
             Console.WriteLine($"{removedCount} books published before {year} have been removed\n");
         }
         public void display()
@@ -198,7 +207,7 @@ namespace pregram
                 year = y;
                 break;
             } while (true);
-            foreach (Book book in inventory)
+            foreach (Book book in inventory.Values)
             {
              if(book.Year==year)
                 {
@@ -211,20 +220,18 @@ namespace pregram
             Console.WriteLine("Please enter the book ISBN");
             string isbn=Console.ReadLine();
             bool found = false;
-            foreach (Book book in inventory)
+            if (inventory.TryGetValue(isbn, out Book book))
             {
-                if (book.ISBN == isbn)
-                {
-                    found = true;
-                    string reciver;
-                    if (book is Paper_Book p) { Console.WriteLine("Please Enter your address:"); if (p.Quantity <= 0) { return; } }
-                    else if (book is EBook) { Console.WriteLine("Please Enter your Email:"); }
-                    else if (book is Demo_Book) { Console.WriteLine("the book is not for sale:"); return; }
-                    Purchase += book.Price;
-                    reciver = Console.ReadLine();
-                    book.deliver(reciver);
-                }
+                found = true;
+                string receiver;
+                if (book is Paper_Book p) { if (p.Quantity < 0) { Console.WriteLine("Out of the stock!"); return; } Console.WriteLine("Please Enter your address:"); }
+                else if (book is EBook) { Console.WriteLine("Please Enter your Email:"); }
+                else if (book is Demo_Book) { Console.WriteLine("the book is not for sale."); return; }
+                Purchase += book.Price;
+                receiver = Console.ReadLine();
+                book.deliver(receiver);
             }
+            
             if (!found) { Console.WriteLine("The book has not been found.\n"); return; }
             Console.WriteLine($"Total amount: {Purchase}.\n");
         }
@@ -234,7 +241,7 @@ namespace pregram
 
 
 
-    class project
+    class Project
     {
         static void Main() {
             Inventory test=new Inventory();
